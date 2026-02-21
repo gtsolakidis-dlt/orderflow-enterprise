@@ -2,26 +2,105 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #F8FAFC;
+    --foreground: #0A1628;
+    --sidebar-width: 260px;
+    --header-height: 64px;
+  }
+
+  .dark {
+    --background: #0A1628;
+    --foreground: #F8FAFC;
+  }
+
+  body {
+    @apply bg-surface-secondary text-slate-900 dark:bg-surface-dark dark:text-slate-100;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    @apply border-surface-border dark:border-surface-dark-border;
   }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-}
+@layer components {
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
+  /* Card with glass effect inspiration */
+  .card {
+    @apply bg-white dark:bg-surface-dark-secondary rounded-xl border shadow-card hover:shadow-card-hover transition-all duration-300;
+  }
+
+  .glass-panel {
+    @apply bg-white/80 dark:bg-surface-dark-secondary/80 backdrop-blur-xl rounded-xl border shadow-glass;
+  }
+
+  /* Status Badges */
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset;
+  }
+
+  .badge-success {
+    @apply bg-status-success-light text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-400 ring-emerald-600/20;
+  }
+
+  .badge-error {
+    @apply bg-status-error-light text-red-700 dark:bg-red-400/10 dark:text-red-400 ring-red-600/20;
+  }
+
+  .badge-warning {
+    @apply bg-status-warning-light text-amber-700 dark:bg-amber-400/10 dark:text-amber-400 ring-amber-600/20;
+  }
+
+  .badge-pending {
+    @apply bg-status-pending-light text-violet-700 dark:bg-violet-400/10 dark:text-violet-400 ring-violet-600/20;
+  }
+
+  .badge-info {
+    @apply bg-status-info-light text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-400 ring-indigo-600/20;
+  }
+
+  /* Buttons with glow feedback on hover */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-600 hover:shadow-glow-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-all duration-300;
+  }
+
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-accent-600 hover:shadow-glow-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-all duration-300;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-white dark:bg-surface-dark-secondary px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm ring-1 ring-inset ring-slate-300 dark:ring-surface-dark-border hover:bg-slate-50 dark:hover:bg-surface-dark-tertiary transition-all duration-300;
+  }
+
+  /* Input fields with glow focus */
+  .input-field {
+    @apply block w-full rounded-lg border-0 py-2.5 px-3.5 text-slate-900 dark:text-white bg-white dark:bg-surface-dark-secondary ring-1 ring-inset ring-slate-300 dark:ring-surface-dark-border placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-primary focus:shadow-glow-primary text-sm shadow-sm transition-all duration-300;
+  }
+
+  /* Gradient text for premium headings */
+  .gradient-text {
+    @apply bg-gradient-to-r from-navy-800 via-primary-700 to-primary-500 dark:from-white dark:via-primary-300 dark:to-primary-400 bg-clip-text text-transparent;
+  }
+
+  /* Custom scrollbar */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    @apply bg-slate-300 dark:bg-slate-600 rounded-full;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    @apply bg-slate-400 dark:bg-slate-500;
   }
 }
