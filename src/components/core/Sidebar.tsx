@@ -34,10 +34,10 @@ export default function Sidebar() {
         <aside className="fixed left-0 top-0 z-40 h-screen w-[260px] flex flex-col bg-white dark:bg-navy-900 border-r shadow-sidebar overflow-hidden">
             {/* Logo */}
             <div className="flex items-center gap-3 px-5 h-16 border-b flex-shrink-0">
-                <Image src="/ppc-logo.svg" alt="PPC ΔΕΗ" width={36} height={36} className="flex-shrink-0" />
+                <Image src="/ppc-logo.svg" alt="PPC Energy ΔΕΗ" width={36} height={36} className="flex-shrink-0" />
                 <div>
-                    <h1 className="text-sm font-bold text-navy-800 dark:text-white tracking-tight">OrderFlow</h1>
-                    <p className="text-[10px] text-slate-400 font-medium uppercase tracking-widest">Enterprise</p>
+                    <h1 className="text-sm font-bold text-navy-800 dark:text-white tracking-tight">PPC Energy</h1>
+                    <p className="text-[10px] text-slate-400 font-medium uppercase tracking-widest">OrderFlow</p>
                 </div>
             </div>
 

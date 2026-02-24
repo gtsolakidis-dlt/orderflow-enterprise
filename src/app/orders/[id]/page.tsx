@@ -3,8 +3,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { MOCK_ORDERS } from '@/lib/mock-data';
 import { OrchestrationStep, OrderStatus } from '@/types';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { PayloadViewer } from '@/components/payload-viewer';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const statusColors: Record<string, { bg: string; text: string; dot: string }> = {
     SUCCESS: { bg: 'bg-emerald-50 dark:bg-emerald-900/20', text: 'text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-500' },
@@ -30,6 +32,48 @@ export default function OrderDetailPage() {
     const [expandedSuccessBlock, setExpandedSuccessBlock] = useState(false);
     const [payloadTab, setPayloadTab] = useState<'request' | 'response' | 'callback' | 'full'>('request');
     const failedStepRef = useRef<HTMLDivElement>(null);
+    const router = useRouter();
+
+    // Action Modal State
+    const [actionModal, setActionModal] = useState<'retry' | 'edit' | 'force_success' | null>(null);
+    const [isMutating, setIsMutating] = useState(false);
+    const [editablePayload, setEditablePayload] = useState<string>('');
+
+    const handleAction = async (actionType: 'retry' | 'edit' | 'force_success') => {
+        setIsMutating(true);
+        // Simulate network latency (1.5s)
+        await new Promise(r => setTimeout(r, 1500));
+
+        if (order && selectedStep) {
+            // In-memory mutation for demonstration purposes
+            if (actionType === 'force_success') {
+                selectedStep.status = 'SUCCESS';
+                selectedStep.errorMessage = undefined;
+            } else if (actionType === 'retry' || actionType === 'edit') {
+                selectedStep.status = 'SUCCESS';
+                selectedStep.errorMessage = undefined;
+            }
+
+            // Advance the order status if this was the only failed step
+            const remainingFailures = order.steps.filter(s => s.status === 'FAILED' || s.status === 'ACTIVE');
+            if (remainingFailures.length === 0) {
+                order.status = 'SUCCESS';
+            } else {
+                // Find next step and make it ACTIVE
+                const nextStepIdx = order.steps.findIndex(s => s.status === 'PENDING');
+                if (nextStepIdx !== -1) {
+                    order.steps[nextStepIdx].status = 'ACTIVE';
+                }
+                order.status = 'ACTIVE';
+            }
+            // Trigger UI refresh
+            router.refresh();
+        }
+
+        setIsMutating(false);
+        setActionModal(null);
+        setEditablePayload('');
+    };
 
     // Auto-select the failed/active step
     useEffect(() => {
@@ -141,14 +185,20 @@ export default function OrderDetailPage() {
                             const isFailed = step.status === 'FAILED' || step.status === 'ACTIVE';
                             const isCallback = step.communicationType === 'ASYNC_IN';
                             return (
-                                <div
+                                <motion.div
+                                    layoutId={`step-card-${step.stepId}`}
                                     key={`${step.stepId}-${idx}`}
                                     ref={isFailed ? failedStepRef : undefined}
                                     className="relative"
                                 >
                                     {/* Connector line */}
                                     {idx > 0 && (
-                                        <div className={`absolute left-[19px] -top-1 h-2 w-0.5 ${step.status === 'PENDING' ? 'bg-slate-200 dark:bg-slate-700' : sc.dot}`}></div>
+                                        <motion.div
+                                            initial={{ scaleY: 0 }}
+                                            animate={{ scaleY: 1 }}
+                                            transition={{ duration: 0.4, ease: "easeOut" }}
+                                            className={`absolute left-[19px] -top-1 h-2 w-0.5 origin-top ${step.status === 'PENDING' ? 'bg-slate-200 dark:bg-slate-700' : sc.dot}`}
+                                        ></motion.div>
                                     )}
                                     <button
                                         onClick={() => { setSelectedStep(step); setPayloadTab('request'); }}
@@ -179,7 +229,7 @@ export default function OrderDetailPage() {
                                             {step.status}
                                         </span>
                                     </button>
-                                </div>
+                                </motion.div>
                             );
                         })}
                     </div>
@@ -201,15 +251,19 @@ export default function OrderDetailPage() {
                                 </div>
                                 {selectedStep.status === 'FAILED' && (
                                     <div className="flex gap-2">
-                                        <button className="btn-primary text-xs py-2">
+                                        <button onClick={() => setActionModal('retry')} className="btn-primary text-xs py-2">
                                             <span className="material-symbols-outlined text-[14px]">replay</span>
                                             Retry Step
                                         </button>
-                                        <button className="btn-secondary text-xs py-2">
+                                        <button onClick={() => {
+                                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                            setEditablePayload(JSON.stringify((selectedStep.payload as any)?.request || {}, null, 2));
+                                            setActionModal('edit');
+                                        }} className="btn-secondary text-xs py-2">
                                             <span className="material-symbols-outlined text-[14px]">edit</span>
                                             Edit & Retry
                                         </button>
-                                        <button className="btn-secondary text-xs py-2 text-amber-600 dark:text-amber-400">
+                                        <button onClick={() => setActionModal('force_success')} className="btn-secondary text-xs py-2 text-amber-600 dark:text-amber-400">
                                             <span className="material-symbols-outlined text-[14px]">skip_next</span>
                                             Force Success
                                         </button>
@@ -270,14 +324,11 @@ export default function OrderDetailPage() {
                                                 Copy JSON
                                             </button>
                                         </div>
-                                        <div className="bg-slate-900 dark:bg-[#0d1117] rounded-lg p-4 overflow-auto font-mono text-xs leading-relaxed text-green-400 max-h-[calc(100vh-280px)]">
-                                            <pre className="whitespace-pre-wrap break-words">
-                                                {JSON.stringify(
-                                                    tabs.find(t => t.key === payloadTab)?.data || {},
-                                                    null,
-                                                    2
-                                                )}
-                                            </pre>
+                                        <div className="relative h-[calc(100vh-320px)] w-full overflow-hidden mt-3 rounded-lg border border-slate-200 dark:border-slate-700">
+                                            <PayloadViewer
+                                                payload={tabs.find(t => t.key === payloadTab)?.data || {}}
+                                                height="100%"
+                                            />
                                         </div>
                                     </>
                                 );
@@ -293,6 +344,89 @@ export default function OrderDetailPage() {
                     </div>
                 )}
             </div>
+
+            {/* ACTION MODALS */}
+            <AnimatePresence>
+                {actionModal && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+                    >
+                        <motion.div
+                            layoutId={`step-card-${selectedStep?.stepId}`}
+                            transition={{ duration: 0.3, type: "spring", stiffness: 350, damping: 35 }}
+                            className="bg-white dark:bg-surface-dark border shadow-xl rounded-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
+                        >
+                            {/* Header */}
+                            <div className="p-5 border-b bg-slate-50 dark:bg-surface-dark-secondary">
+                                <h2 className="text-lg font-bold">
+                                    {actionModal === 'retry' ? 'Confirm Retry Step' :
+                                        actionModal === 'edit' ? 'Edit Request & Retry' :
+                                            'Force Success Verification'}
+                                </h2>
+                                <p className="text-sm text-slate-500 mt-1">
+                                    {actionModal === 'retry' ? 'The exact same request payload will be resent to the target system.' :
+                                        actionModal === 'edit' ? 'Modify the JSON payload below before resubmitting.' :
+                                            'This will mark the step as successful without communicating with the external system. Ensure you have handled this manually.'}
+                                </p>
+                            </div>
+
+                            {/* Body */}
+                            <div className="p-5 flex-1 overflow-auto min-h-[150px]">
+                                {actionModal === 'edit' ? (
+                                    <div className="h-[400px]">
+                                        <PayloadViewer
+                                            payload={editablePayload}
+                                            height="100%"
+                                            readOnly={false}
+                                            onChange={(val) => setEditablePayload(val || '')}
+                                        />
+                                    </div>
+                                ) : (
+                                    <div className="p-4 bg-slate-50 dark:bg-navy-900/50 rounded-lg border text-sm text-slate-700 dark:text-slate-300">
+                                        <div className="flex justify-between items-center mb-2">
+                                            <span className="font-semibold text-slate-500">Target System:</span>
+                                            <span className="font-medium px-2 py-0.5 bg-white dark:bg-navy-800 rounded border border-slate-200 dark:border-slate-700">{selectedStep?.system}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center mb-2">
+                                            <span className="font-semibold text-slate-500">Operation:</span>
+                                            <span className="font-medium text-right">{selectedStep?.name}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center">
+                                            <span className="font-semibold text-slate-500">Order ID:</span>
+                                            <span className="font-mono text-xs">{order.orderId}</span>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Footer */}
+                            <div className="p-4 border-t bg-slate-50 dark:bg-surface-dark-secondary flex justify-end gap-3">
+                                <button
+                                    onClick={() => setActionModal(null)}
+                                    className="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors"
+                                    disabled={isMutating}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={() => handleAction(actionModal)}
+                                    className={`btn-primary flex items-center gap-2 ${isMutating ? 'opacity-70 cursor-not-allowed' : ''}`}
+                                    disabled={isMutating}
+                                >
+                                    {isMutating ? (
+                                        <><span className="material-symbols-outlined animate-spin text-[16px]">sync</span> Executing...</>
+                                    ) : (
+                                        <>Confirm Action</>
+                                    )}
+                                </button>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 }

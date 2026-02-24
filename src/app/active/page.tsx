@@ -3,6 +3,7 @@
 import { MOCK_ORDERS } from '@/lib/mock-data';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 
 function formatDate(iso: string): string {
     const d = new Date(iso);
@@ -13,7 +14,10 @@ function formatDate(iso: string): string {
 }
 
 export default function ActiveFlowsPage() {
-    const activeOrders = MOCK_ORDERS.filter(o => o.status === 'ACTIVE' || o.status === 'PENDING');
+    const activeOrders = MOCK_ORDERS.filter(o => {
+        const s = o.status as string;
+        return s === 'ACTIVE' || s === 'PENDING' || s === 'In Progress' || s === 'In progress';
+    });
     const [tick, setTick] = useState(0);
 
     // Simulate real-time pulse
@@ -49,9 +53,9 @@ export default function ActiveFlowsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
                 {activeOrders.map((order) => {
                     const progress = ((order.currentStep || 0) / order.totalSteps) * 100;
-                    const activeStep = order.steps.find(s => s.status === 'ACTIVE');
-                    const pendingCount = order.steps.filter(s => s.status === 'PENDING').length;
-                    const completedCount = order.steps.filter(s => s.status === 'SUCCESS').length;
+                    const activeStep = order.steps.find(s => (s.status as string) === 'ACTIVE' || (s.status as string) === 'In Progress' || (s.status as string) === 'In progress');
+                    const pendingCount = order.steps.filter(s => (s.status as string) === 'PENDING' || (s.status as string) === 'Pending').length;
+                    const completedCount = order.steps.filter(s => (s.status as string) === 'SUCCESS' || (s.status as string) === 'Completed').length;
 
                     return (
                         <Link
@@ -62,8 +66,8 @@ export default function ActiveFlowsPage() {
                             {/* Header */}
                             <div className="flex items-center justify-between mb-3">
                                 <div className="flex items-center gap-2">
-                                    <span className={`badge ${order.status === 'ACTIVE' ? 'badge-info' : 'badge-pending'}`}>
-                                        <span className={`w-1.5 h-1.5 rounded-full ${order.status === 'ACTIVE' ? 'bg-indigo-500 animate-pulse-dot' : 'bg-violet-500'}`}></span>
+                                    <span className={`badge ${['ACTIVE', 'In Progress', 'In progress'].includes(order.status as string) ? 'badge-info' : 'badge-pending'}`}>
+                                        <span className={`w-1.5 h-1.5 rounded-full ${['ACTIVE', 'In Progress', 'In progress'].includes(order.status as string) ? 'bg-indigo-500 animate-pulse-dot' : 'bg-violet-500'}`}></span>
                                         {order.status}
                                     </span>
                                     <span className="font-mono text-xs text-primary-600 dark:text-primary-400">{order.orderId}</span>
@@ -95,26 +99,31 @@ export default function ActiveFlowsPage() {
                                     <span>{pendingCount} remaining</span>
                                 </div>
                                 <div className="w-full bg-slate-100 dark:bg-surface-dark-tertiary rounded-full h-2">
-                                    <div
-                                        className="bg-gradient-to-r from-primary-500 to-primary-400 h-2 rounded-full transition-all duration-500"
-                                        style={{ width: `${progress}%` }}
-                                    ></div>
+                                    <motion.div
+                                        className="bg-gradient-to-r from-primary-500 to-primary-400 h-2 rounded-full"
+                                        initial={{ width: 0 }}
+                                        animate={{ width: `${progress}%` }}
+                                        transition={{ duration: 0.8, ease: "easeOut" }}
+                                    ></motion.div>
                                 </div>
                             </div>
 
                             {/* Step Timeline Mini-Map */}
                             <div className="mt-3 flex items-center gap-0.5">
-                                {order.steps.map((step, i) => (
-                                    <div
-                                        key={i}
-                                        className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${step.status === 'SUCCESS' ? 'bg-emerald-400' :
-                                                step.status === 'ACTIVE' ? 'bg-indigo-500 animate-pulse' :
-                                                    step.status === 'FAILED' ? 'bg-red-400' :
+                                {order.steps
+                                    .filter(step => !['SKIPPED', 'Skipped', 'Not Required'].includes(step.status as string))
+                                    .map((step, i) => (
+                                        <motion.div
+                                            layout
+                                            key={i}
+                                            className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${['SUCCESS', 'Completed'].includes(step.status as string) ? 'bg-emerald-400' :
+                                                ['ACTIVE', 'In Progress', 'In progress'].includes(step.status as string) ? 'bg-indigo-500 animate-pulse shadow-[0_0_6px_rgba(99,102,241,0.5)]' :
+                                                    ['FAILED', 'Failed'].includes(step.status as string) ? 'bg-red-400' :
                                                         'bg-slate-200 dark:bg-slate-700'
-                                            }`}
-                                        title={`Step ${i + 1}: ${step.name} — ${step.status}`}
-                                    ></div>
-                                ))}
+                                                }`}
+                                            title={`Step: ${step.name} — ${step.status}`}
+                                        ></motion.div>
+                                    ))}
                             </div>
                         </Link>
                     );

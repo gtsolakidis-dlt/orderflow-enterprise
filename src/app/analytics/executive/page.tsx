@@ -41,10 +41,10 @@ export default function ExecutiveViewPage() {
 
     // Status distribution
     const statusData = [
-        { name: 'Success', value: MOCK_ORDERS.filter(o => o.status === 'SUCCESS').length, fill: COLORS.success },
-        { name: 'Failed', value: MOCK_ORDERS.filter(o => o.status === 'FAILED').length, fill: COLORS.failed },
-        { name: 'Active', value: MOCK_ORDERS.filter(o => o.status === 'ACTIVE').length, fill: COLORS.active },
-        { name: 'Pending', value: MOCK_ORDERS.filter(o => o.status === 'PENDING').length, fill: COLORS.pending },
+        { name: 'Success', value: MOCK_ORDERS.filter(o => ['SUCCESS', 'Completed'].includes(o.status as string)).length, fill: COLORS.success },
+        { name: 'Failed', value: MOCK_ORDERS.filter(o => ['FAILED', 'Failed'].includes(o.status as string)).length, fill: COLORS.failed },
+        { name: 'In Progress', value: MOCK_ORDERS.filter(o => ['ACTIVE', 'In Progress', 'In progress'].includes(o.status as string)).length, fill: COLORS.active },
+        { name: 'Pending', value: MOCK_ORDERS.filter(o => ['PENDING', 'Pending'].includes(o.status as string)).length, fill: COLORS.pending },
     ];
 
     // System distribution
@@ -95,89 +95,139 @@ export default function ExecutiveViewPage() {
                 ))}
             </div>
 
-            {/* Charts Row 1 */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Charts Row 1: Donuts */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Status Distribution - Donut */}
-                <div className="card p-6">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Order Status Distribution</h3>
-                    <ResponsiveContainer width="100%" height={200}>
+                <div className="card p-6 flex flex-col justify-center">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Order Status Distribution</h3>
+                    <ResponsiveContainer width="100%" height={280}>
                         <PieChart>
+                            <defs>
+                                <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+                                    <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#000" floodOpacity="0.1" />
+                                </filter>
+                            </defs>
                             <Pie
                                 data={statusData}
                                 cx="50%"
                                 cy="50%"
-                                innerRadius={55}
-                                outerRadius={80}
-                                paddingAngle={3}
+                                innerRadius={70}
+                                outerRadius={100}
+                                paddingAngle={5}
                                 dataKey="value"
                                 nameKey="name"
+                                stroke="none"
+                                filter="url(#shadow)"
                             >
                                 {statusData.map((entry, i) => (
                                     <Cell key={i} fill={entry.fill} />
                                 ))}
                             </Pie>
-                            <Tooltip content={<ChartTooltip />} />
+                            <Tooltip content={<ChartTooltip />} cursor={{ fill: 'transparent' }} />
                         </PieChart>
                     </ResponsiveContainer>
-                    <div className="flex flex-wrap justify-center gap-3 mt-2">
+                    <div className="flex flex-wrap justify-center gap-4 mt-4">
                         {statusData.map(d => (
-                            <span key={d.name} className="flex items-center gap-1.5 text-[10px] text-slate-500">
-                                <span className="w-2 h-2 rounded-full" style={{ background: d.fill }}></span>
-                                {d.name}: {d.value}
-                            </span>
+                            <div key={d.name} className="flex items-center gap-2">
+                                <span className="w-3 h-3 rounded-full shadow-sm" style={{ background: d.fill }}></span>
+                                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{d.name}: <span className="font-bold">{d.value}</span></span>
+                            </div>
                         ))}
                     </div>
                 </div>
 
                 {/* System Distribution - Donut */}
-                <div className="card p-6">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Integration System Calls</h3>
-                    <ResponsiveContainer width="100%" height={200}>
+                <div className="card p-6 flex flex-col justify-center">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Integration System Calls</h3>
+                    <ResponsiveContainer width="100%" height={280}>
                         <PieChart>
+                            <defs>
+                                <filter id="shadow2" x="-20%" y="-20%" width="140%" height="140%">
+                                    <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#000" floodOpacity="0.1" />
+                                </filter>
+                            </defs>
                             <Pie
                                 data={systemData}
                                 cx="50%"
                                 cy="50%"
-                                innerRadius={55}
-                                outerRadius={80}
-                                paddingAngle={3}
+                                innerRadius={70}
+                                outerRadius={100}
+                                paddingAngle={5}
                                 dataKey="value"
                                 nameKey="name"
+                                stroke="none"
+                                filter="url(#shadow2)"
                             >
                                 {systemData.map((entry, i) => (
                                     <Cell key={i} fill={entry.fill} />
                                 ))}
                             </Pie>
-                            <Tooltip content={<ChartTooltip />} />
+                            <Tooltip content={<ChartTooltip />} cursor={{ fill: 'transparent' }} />
                         </PieChart>
                     </ResponsiveContainer>
-                    <div className="flex flex-wrap justify-center gap-3 mt-2">
+                    <div className="flex flex-wrap justify-center gap-4 mt-4">
                         {systemData.map(d => (
-                            <span key={d.name} className="flex items-center gap-1.5 text-[10px] text-slate-500">
-                                <span className="w-2 h-2 rounded-full" style={{ background: d.fill }}></span>
-                                {d.name}: {d.value}
-                            </span>
+                            <div key={d.name} className="flex items-center gap-2">
+                                <span className="w-3 h-3 rounded-full shadow-sm" style={{ background: d.fill }}></span>
+                                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{d.name}: <span className="font-bold">{d.value}</span></span>
+                            </div>
                         ))}
+                    </div>
+                </div>
+            </div>
+
+            {/* Charts Row 2: Bar & List */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Plan Complexity */}
+                <div className="card p-6 lg:col-span-2 flex flex-col">
+                    <div className="flex items-center justify-between mb-6">
+                        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Orchestration Plan Complexity</h3>
+                        <div className="flex items-center gap-4 text-xs font-medium">
+                            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-gradient-to-b from-indigo-400 to-indigo-600 shadow-sm"></span> Mandatory Steps</span>
+                            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-gradient-to-b from-fuchsia-400 to-fuchsia-600 shadow-sm"></span> Optional Steps</span>
+                        </div>
+                    </div>
+                    <div className="flex-1 min-h-[350px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={planData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="colorMandatory" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="#818CF8" stopOpacity={1} />
+                                        <stop offset="100%" stopColor="#4F46E5" stopOpacity={1} />
+                                    </linearGradient>
+                                    <linearGradient id="colorOptional" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="#E879F9" stopOpacity={1} />
+                                        <stop offset="100%" stopColor="#C026D3" stopOpacity={1} />
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.15)" />
+                                <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B', fontWeight: 500 }} axisLine={false} tickLine={false} interval={0} angle={-20} textAnchor="end" height={60} dy={10} />
+                                <YAxis tick={{ fontSize: 10, fill: '#64748B', fontWeight: 500 }} axisLine={false} tickLine={false} dx={-10} />
+                                <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(148,163,184,0.05)' }} />
+                                <Bar dataKey="mandatory" name="Mandatory" stackId="a" fill="url(#colorMandatory)" radius={[0, 0, 4, 4]} maxBarSize={40} />
+                                <Bar dataKey="optional" name="Optional" stackId="a" fill="url(#colorOptional)" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                            </BarChart>
+                        </ResponsiveContainer>
                     </div>
                 </div>
 
                 {/* POD Distribution */}
-                <div className="card p-6">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">Orders by POD</h3>
-                    <div className="space-y-3 mt-6">
+                <div className="card p-6 lg:col-span-1 flex flex-col">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-6">Orders by POD</h3>
+                    <div className="space-y-4 flex-1 overflow-y-auto custom-scrollbar pr-2 max-h-[350px]">
                         {podData.map((pod, i) => {
                             const maxVal = Math.max(...podData.map(p => p.value));
                             const pct = (pod.value / maxVal) * 100;
-                            const colors = ['from-primary-500 to-primary-400', 'from-accent-500 to-accent-400', 'from-indigo-500 to-indigo-400', 'from-emerald-500 to-emerald-400'];
+                            const colors = ['from-primary-500 to-primary-600', 'from-accent-500 to-accent-600', 'from-indigo-500 to-indigo-600', 'from-emerald-500 to-emerald-600'];
                             return (
-                                <div key={pod.name}>
-                                    <div className="flex items-center justify-between mb-1">
-                                        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{pod.name}</span>
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{pod.value}</span>
+                                <div key={pod.name} className="group">
+                                    <div className="flex items-center justify-between mb-1.5">
+                                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 group-hover:text-primary-500 transition-colors">{pod.name}</span>
+                                        <span className="text-xs font-bold text-slate-900 dark:text-white bg-slate-100 dark:bg-navy-800 px-2 py-0.5 rounded-md">{pod.value}</span>
                                     </div>
-                                    <div className="w-full bg-slate-100 dark:bg-navy-800 rounded-full h-2.5">
+                                    <div className="w-full bg-slate-100 dark:bg-surface-dark-border rounded-full h-2 overflow-hidden">
                                         <div
-                                            className={`bg-gradient-to-r ${colors[i % colors.length]} h-2.5 rounded-full transition-all duration-700`}
+                                            className={`bg-gradient-to-r ${colors[i % colors.length]} h-full rounded-full transition-all duration-1000 ease-out`}
                                             style={{ width: `${pct}%` }}
                                         ></div>
                                     </div>
@@ -186,27 +236,6 @@ export default function ExecutiveViewPage() {
                         })}
                     </div>
                 </div>
-            </div>
-
-            {/* Plan Complexity */}
-            <div className="card p-6">
-                <div className="flex items-center justify-between mb-5">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Orchestration Plan Complexity</h3>
-                    <div className="flex items-center gap-3 text-[10px]">
-                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary-500"></span> Mandatory</span>
-                        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-300"></span> Optional</span>
-                    </div>
-                </div>
-                <ResponsiveContainer width="100%" height={280}>
-                    <BarChart data={planData} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" />
-                        <XAxis dataKey="name" tick={{ fontSize: 9, fill: '#94a3b8' }} interval={0} angle={-20} textAnchor="end" height={60} />
-                        <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} />
-                        <Tooltip content={<ChartTooltip />} />
-                        <Bar dataKey="mandatory" name="Mandatory" stackId="a" fill="#0D8ECF" radius={[0, 0, 0, 0]} />
-                        <Bar dataKey="optional" name="Optional" stackId="a" fill="#CBD5E1" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                </ResponsiveContainer>
             </div>
         </div>
     );

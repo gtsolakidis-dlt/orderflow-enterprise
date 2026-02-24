@@ -35,6 +35,7 @@ export interface Order {
     orderId: string;
     externalRef: string;
     sfOrderId: string;
+    mwOrderId?: string;
     status: OrderStatus;
     pod: string;
     orderType: string;

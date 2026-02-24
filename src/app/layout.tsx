@@ -4,9 +4,12 @@ import Sidebar from "@/components/core/Sidebar";
 import Header from "@/components/core/Header";
 
 export const metadata: Metadata = {
-  title: "OrderFlow Enterprise | Order Orchestration Control Tower",
+  title: "PPC Energy | Order Orchestration Control Tower",
   description: "Unified order observability and troubleshooting for Energy sector orchestration workflows.",
 };
+
+import { ToastProvider } from "@/components/core/ToastProvider";
+import { CommandPalette } from "@/components/core/CommandPalette";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -22,11 +25,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="antialiased">
-        <Sidebar />
-        <Header />
-        <main className="ml-[260px] mt-16 min-h-[calc(100vh-64px)]">
-          {children}
-        </main>
+        <ToastProvider>
+          <Sidebar />
+          <Header />
+          <main className="ml-[260px] mt-16 min-h-[calc(100vh-64px)]">
+            {children}
+          </main>
+          <CommandPalette />
+        </ToastProvider>
       </body>
     </html>
   );

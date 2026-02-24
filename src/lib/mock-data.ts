@@ -3,6 +3,8 @@
 // so frontend development can proceed independently of the backend.
 
 import { Order, OrchestrationPlan, OrchestrationStep, DashboardMetrics, OrderStatus, InteractingSystem, StepType } from '@/types';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const exactDataJson = require('./exact-excel-data.json');
 
 // ============================================================
 // ORCHESTRATION PLANS (ALL plans from Order types.xlsx)
@@ -823,44 +825,124 @@ const REAL_ORDERS: RealOrderDef[] = [
     },
 ];
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const exactData = exactDataJson as Record<string, any[]>;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function findExactOrderInfo(orderId: string): any {
+    for (const key of Object.keys(exactData)) {
+        const list = exactData[key];
+        const match = list.find((o) => o.orderId === orderId);
+        if (match) return match;
+    }
+    return null;
+}
+
 function buildOrderFromDef(def: RealOrderDef): Order {
     const plan = ORCHESTRATION_PLANS[def.planIdx];
+    const exactInfo = findExactOrderInfo(def.orderId);
+
     const steps = plan.steps.map((step, i) => {
         const override = def.stepOverrides.find(([idx]) => idx === i);
-        const xlsxStatus = override ? override[1] : 'Completed';
+        let xlsxStatus = override ? override[1] : 'Completed';
+
+        let customError: string | undefined = override?.[2];
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let exactRequest: any = undefined;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        let exactResponse: any = undefined;
+        let exactTimestamp: string | undefined = undefined;
+
+        // If we found the exact order from the JSON exports, we override the definition
+        if (exactInfo && exactInfo.steps) {
+            // Find step by exact name
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const exactStep = exactInfo.steps.find((s: any) => s.name === step.name);
+            if (exactStep) {
+                // Determine status directly from excel step status if not explicitly overriden?
+                // Actually the exact json contains the true statuses and payloads!
+                xlsxStatus = exactStep.status;
+                exactRequest = exactStep.request;
+                exactResponse = exactStep.response;
+                exactTimestamp = exactStep.timestamp;
+
+                if (xlsxStatus === 'Failed' && !customError) {
+                    if (exactResponse && typeof exactResponse === 'object') {
+                        if (exactResponse.message) {
+                            customError = exactResponse.message;
+                        } else if (exactResponse.errorDescription && exactResponse.errorDescription !== 'OK') {
+                            customError = exactResponse.errorDescription;
+                        } else if (Array.isArray(exactResponse.etResults) && exactResponse.etResults.length > 0) {
+                            customError = exactResponse.etResults[0].message;
+                        } else if (Array.isArray(exactResponse.EtResults) && exactResponse.EtResults.length > 0) {
+                            customError = exactResponse.EtResults[0].message;
+                        }
+                    }
+                }
+            } else {
+                xlsxStatus = 'Skipped';
+            }
+        }
+
         const status = mapStatus(xlsxStatus);
 
         const enrichedStep: OrchestrationStep = {
             ...step,
             stepId: `S${i + 1}`,
             status: xlsxStatus === 'Skipped' ? ('SKIPPED' as OrderStatus) : status,
-            errorMessage: override?.[2] || undefined,
+            errorMessage: customError,
         };
 
-        // Generate payload for non-skipped steps
         if (xlsxStatus !== 'Skipped') {
-            enrichedStep.payload = generatePayload(enrichedStep, def.orderId, REAL_ORDERS.indexOf(def));
+            const fallbackPayload = generatePayload(enrichedStep, def.orderId, REAL_ORDERS.indexOf(def));
+            enrichedStep.payload = {
+                transactionId: fallbackPayload.transactionId,
+                correlationId: def.orderId,
+                timestamp: exactTimestamp || fallbackPayload.timestamp,
+                system: step.system,
+                operation: step.name,
+                bound: step.bound,
+                communicationType: step.communicationType,
+                request: exactRequest !== undefined ? exactRequest : fallbackPayload.request || fallbackPayload.callbackPayload,
+                response: exactResponse !== undefined ? exactResponse : fallbackPayload.response,
+            };
         }
         return enrichedStep;
     });
 
-    const failedStep = steps.find(s => s.status === 'FAILED' || s.status === 'ACTIVE');
+    // Enforcement of linear step execution: 
+    // We cannot have orders with pending steps prior to completed ones.
+    // So, find the first step that is NOT 'SUCCESS' or 'SKIPPED'. 
+    // ALL steps after it MUST be 'PENDING'.
+    let foundBlocker = false;
+    const finalSteps = steps.map(step => {
+        if (foundBlocker) {
+            return { ...step, status: 'PENDING' as OrderStatus, completedAt: undefined, startedAt: undefined };
+        }
+        if (step.status !== 'SUCCESS' && step.status !== 'SKIPPED') {
+            foundBlocker = true;
+        }
+        return step;
+    });
+
+    const failedStep = finalSteps.find(s => s.status === 'FAILED' || s.status === 'ACTIVE' || s.status === 'PENDING');
 
     return {
         orderId: def.orderId,
         externalRef: def.orderNumber,
         sfOrderId: def.orderId,
-        status: def.orderStatus,
+        mwOrderId: `MW-${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
+        status: exactInfo ? exactInfo.status : def.orderStatus,
         pod: def.pod,
         orderType: plan.orderType,
         planName: plan.planName,
         source: 'SF',
         createdAt: def.createdAt,
         updatedAt: def.updatedAt,
-        currentStep: failedStep ? steps.indexOf(failedStep) + 1 : steps.length,
-        totalSteps: steps.length,
+        currentStep: failedStep ? finalSteps.indexOf(failedStep) + 1 : finalSteps.length,
+        totalSteps: finalSteps.length,
         slaDeadline: new Date(new Date(def.createdAt).getTime() + 48 * 3600000).toISOString(),
-        steps,
+        steps: finalSteps,
         customer: def.customer,
         channel: def.channel,
     };

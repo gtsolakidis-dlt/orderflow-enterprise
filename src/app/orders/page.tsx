@@ -3,7 +3,6 @@
 import { useState, useMemo } from 'react';
 import { MOCK_ORDERS } from '@/lib/mock-data';
 import Link from 'next/link';
-import { OrderStatus } from '@/types';
 
 function formatDate(iso: string): string {
     const d = new Date(iso);
@@ -15,36 +14,57 @@ function formatDate(iso: string): string {
 
 const statusColors: Record<string, string> = {
     SUCCESS: 'badge-success',
+    Completed: 'badge-success',
     FAILED: 'badge-error',
+    Failed: 'badge-error',
     PENDING: 'badge-pending',
+    Pending: 'badge-pending',
     ACTIVE: 'badge-info',
+    'In Progress': 'badge-info',
+    'In progress': 'badge-info', // Sometimes Excel cases it differently
     SKIPPED: 'badge-warning',
     TIMEOUT: 'badge-warning',
 };
 
+import { CustomSelect } from '@/components/core/CustomSelect';
 export default function OrderSearchPage() {
     const [query, setQuery] = useState('');
-    const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
+    const [statusFilter, setStatusFilter] = useState<string>('');
     const [podFilter, setPodFilter] = useState('');
     const [typeFilter, setTypeFilter] = useState('');
+    const [channelFilter, setChannelFilter] = useState('');
     const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
 
     const filteredOrders = useMemo(() => {
         return MOCK_ORDERS.filter((order) => {
             const q = query.toLowerCase();
             const matchesQuery = !q || order.orderId.toLowerCase().includes(q) ||
-                order.sfOrderId.toLowerCase().includes(q) ||
-                order.externalRef.toLowerCase().includes(q) ||
-                (order.customer && order.customer.toLowerCase().includes(q));
-            const matchesStatus = !statusFilter || order.status === statusFilter;
+                (order.sfOrderId && order.sfOrderId.toLowerCase().includes(q)) ||
+                (order.externalRef && order.externalRef.toLowerCase().includes(q)) ||
+                (order.customer && order.customer.toLowerCase().includes(q)) ||
+                (order.pod && order.pod.toLowerCase().includes(q)) ||
+                (order.planName && order.planName.toLowerCase().includes(q)) ||
+                (order.orderType && order.orderType.toLowerCase().includes(q));
+
+            let matchesStatus = !statusFilter;
+            if (statusFilter) {
+                if (statusFilter === 'In Progress' && ((order.status as string) === 'In Progress' || (order.status as string) === 'In progress')) {
+                    matchesStatus = true;
+                } else if ((order.status as string) === statusFilter) {
+                    matchesStatus = true;
+                }
+            }
+
             const matchesPod = !podFilter || order.pod === podFilter;
             const matchesType = !typeFilter || order.orderType === typeFilter;
-            return matchesQuery && matchesStatus && matchesPod && matchesType;
+            const matchesChannel = !channelFilter || order.channel === channelFilter;
+            return matchesQuery && matchesStatus && matchesPod && matchesType && matchesChannel;
         });
-    }, [query, statusFilter, podFilter, typeFilter]);
+    }, [query, statusFilter, podFilter, typeFilter, channelFilter]);
 
     const uniquePods = Array.from(new Set(MOCK_ORDERS.map(o => o.pod)));
     const uniqueTypes = Array.from(new Set(MOCK_ORDERS.map(o => o.orderType)));
+    const uniqueChannels = Array.from(new Set(MOCK_ORDERS.map(o => o.channel).filter(Boolean))) as string[];
 
     const toggleSelect = (id: string) => {
         setSelectedOrders(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
@@ -58,6 +78,7 @@ export default function OrderSearchPage() {
         statusFilter && { label: `Status: ${statusFilter}`, clear: () => setStatusFilter('') },
         podFilter && { label: `POD: ${podFilter}`, clear: () => setPodFilter('') },
         typeFilter && { label: `Type: ${typeFilter}`, clear: () => setTypeFilter('') },
+        channelFilter && { label: `Channel: ${channelFilter}`, clear: () => setChannelFilter('') },
     ].filter(Boolean) as { label: string; clear: () => void }[];
 
     return (
@@ -81,21 +102,35 @@ export default function OrderSearchPage() {
                         onChange={(e) => setQuery(e.target.value)}
                     />
                 </div>
-                <select className="input-field py-3 w-auto min-w-[140px]" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as OrderStatus | '')}>
-                    <option value="">All Statuses</option>
-                    <option value="SUCCESS">Success</option>
-                    <option value="FAILED">Failed</option>
-                    <option value="ACTIVE">Active</option>
-                    <option value="PENDING">Pending</option>
-                </select>
-                <select className="input-field py-3 w-auto min-w-[140px]" value={podFilter} onChange={(e) => setPodFilter(e.target.value)}>
-                    <option value="">All PODs</option>
-                    {uniquePods.map(p => <option key={p} value={p}>{p}</option>)}
-                </select>
-                <select className="input-field py-3 w-auto min-w-[140px]" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-                    <option value="">All Types</option>
-                    {uniqueTypes.map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
+                <CustomSelect
+                    value={statusFilter}
+                    onChange={setStatusFilter}
+                    placeholder="All Statuses"
+                    options={[
+                        { label: 'Completed', value: 'Completed' },
+                        { label: 'Failed', value: 'Failed' },
+                        { label: 'In Progress', value: 'In Progress' },
+                        { label: 'Pending', value: 'Pending' }
+                    ]}
+                />
+                <CustomSelect
+                    value={podFilter}
+                    onChange={setPodFilter}
+                    placeholder="All PODs"
+                    options={uniquePods.map(p => ({ label: p, value: p }))}
+                />
+                <CustomSelect
+                    value={typeFilter}
+                    onChange={setTypeFilter}
+                    placeholder="All Types"
+                    options={uniqueTypes.map(t => ({ label: t, value: t }))}
+                />
+                <CustomSelect
+                    value={channelFilter}
+                    onChange={setChannelFilter}
+                    placeholder="All Channels"
+                    options={uniqueChannels.map(c => ({ label: c, value: c }))}
+                />
                 <button className="btn-primary py-3">Search</button>
             </div>
 
@@ -113,7 +148,7 @@ export default function OrderSearchPage() {
                                     </button>
                                 </span>
                             ))}
-                            <button onClick={() => { setStatusFilter(''); setPodFilter(''); setTypeFilter(''); }} className="text-xs text-slate-400 hover:text-slate-600 underline ml-1">Clear All</button>
+                            <button onClick={() => { setStatusFilter(''); setPodFilter(''); setTypeFilter(''); setChannelFilter(''); }} className="text-xs text-slate-400 hover:text-slate-600 underline ml-1">Clear All</button>
                         </>
                     )}
                 </div>
@@ -145,14 +180,20 @@ export default function OrderSearchPage() {
                         <thead className="bg-slate-50 dark:bg-surface-dark-secondary border-b">
                             <tr>
                                 <th className="w-12 px-4 py-3">
-                                    <input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" checked={selectedOrders.length === filteredOrders.length && filteredOrders.length > 0} onChange={toggleAll} />
+                                    <div className="relative flex items-center justify-center">
+                                        <input type="checkbox" className="w-4 h-4 appearance-none rounded border border-slate-300 dark:border-navy-600 bg-white dark:bg-navy-800 checked:bg-primary border-primary-500 hover:ring-2 hover:ring-primary-500/20 focus:outline-none focus:ring-2 focus:ring-primary-500/30 transition-all cursor-pointer peer" checked={selectedOrders.length === filteredOrders.length && filteredOrders.length > 0} onChange={toggleAll} />
+                                        <span className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3 translate-y-[0.5px]"><path d="M5 12l5 5l10 -10"></path></svg>
+                                        </span>
+                                    </div>
                                 </th>
                                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Order ID</th>
                                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Customer</th>
                                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
                                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">POD</th>
                                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Type</th>
-                                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Plan</th>
+                                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">SF Order No.</th>
+                                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">MW Order ID</th>
                                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Progress</th>
                                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Created</th>
                                 <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 text-right">Actions</th>
@@ -160,9 +201,14 @@ export default function OrderSearchPage() {
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-surface-dark-border">
                             {filteredOrders.map((order) => (
-                                <tr key={order.orderId} className={`group hover:bg-slate-50 dark:hover:bg-surface-dark-secondary transition-colors ${selectedOrders.includes(order.orderId) ? 'bg-primary-50/50 dark:bg-primary-900/10' : ''}`}>
+                                <tr key={order.orderId} className={`group hover:bg-slate-50 dark:hover:bg-surface-dark-secondary hover:shadow-sm hover:-translate-y-[1px] transition-all duration-200 ${selectedOrders.includes(order.orderId) ? 'bg-primary-50/50 dark:bg-primary-900/10 shadow-[inset_2px_0_0_0_#0ea5e9] dark:shadow-[inset_2px_0_0_0_#38bdf8]' : ''}`}>
                                     <td className="px-4 py-3">
-                                        <input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" checked={selectedOrders.includes(order.orderId)} onChange={() => toggleSelect(order.orderId)} />
+                                        <div className="relative flex items-center justify-center">
+                                            <input type="checkbox" className="w-4 h-4 appearance-none rounded border border-slate-300 dark:border-navy-600 bg-white dark:bg-navy-800 checked:bg-primary-500 checked:border-primary-500 hover:ring-2 hover:ring-primary-500/20 focus:outline-none focus:ring-2 focus:ring-primary-500/30 transition-all cursor-pointer peer" checked={selectedOrders.includes(order.orderId)} onChange={() => toggleSelect(order.orderId)} />
+                                            <span className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3 translate-y-[0.5px]"><path d="M5 12l5 5l10 -10"></path></svg>
+                                            </span>
+                                        </div>
                                     </td>
                                     <td className="px-4 py-3">
                                         <Link href={`/orders/${order.orderId}`} className="font-mono text-xs text-primary-600 dark:text-primary-400 font-medium hover:underline">{order.orderId}</Link>
@@ -172,14 +218,15 @@ export default function OrderSearchPage() {
                                         {order.channel && <div className="text-[10px] text-slate-400 mt-0.5">{order.channel}</div>}
                                     </td>
                                     <td className="px-4 py-3">
-                                        <span className={`badge ${statusColors[order.status]}`}>
-                                            <span className={`w-1.5 h-1.5 rounded-full ${order.status === 'FAILED' ? 'bg-red-500' : order.status === 'SUCCESS' ? 'bg-emerald-500' : order.status === 'ACTIVE' ? 'bg-indigo-500 animate-pulse-dot' : 'bg-violet-500'}`}></span>
+                                        <span className={`badge ${statusColors[order.status] || 'badge-pending'}`}>
+                                            <span className={`w-1.5 h-1.5 rounded-full ${['FAILED', 'Failed'].includes(order.status) ? 'bg-red-500' : ['SUCCESS', 'Completed'].includes(order.status) ? 'bg-emerald-500' : ['ACTIVE', 'In Progress', 'In progress'].includes(order.status) ? 'bg-indigo-500 animate-pulse-dot' : 'bg-violet-500'}`}></span>
                                             {order.status}
                                         </span>
                                     </td>
                                     <td className="px-4 py-3 text-xs text-slate-500">{order.pod}</td>
                                     <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">{order.orderType}</td>
-                                    <td className="px-4 py-3 text-xs text-slate-400">{order.planName}</td>
+                                    <td className="px-4 py-3 text-xs text-slate-500 font-mono">{order.sfOrderId || '—'}</td>
+                                    <td className="px-4 py-3 text-xs text-slate-500 font-mono">{order.mwOrderId || '—'}</td>
                                     <td className="px-4 py-3">
                                         <div className="flex items-center gap-2">
                                             <div className="w-16 bg-slate-100 dark:bg-surface-dark-tertiary rounded-full h-1.5">
