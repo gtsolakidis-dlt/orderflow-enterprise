@@ -38,6 +38,7 @@ export default function OrderDetailPage() {
     const [actionModal, setActionModal] = useState<'retry' | 'edit' | 'force_success' | null>(null);
     const [isMutating, setIsMutating] = useState(false);
     const [editablePayload, setEditablePayload] = useState<string>('');
+    const [showDiff, setShowDiff] = useState(false); // Phase 10
 
     const handleAction = async (actionType: 'retry' | 'edit' | 'force_success') => {
         setIsMutating(true);
@@ -376,13 +377,44 @@ export default function OrderDetailPage() {
                             {/* Body */}
                             <div className="p-5 flex-1 overflow-auto min-h-[150px]">
                                 {actionModal === 'edit' ? (
-                                    <div className="h-[400px]">
-                                        <PayloadViewer
-                                            payload={editablePayload}
-                                            height="100%"
-                                            readOnly={false}
-                                            onChange={(val) => setEditablePayload(val || '')}
-                                        />
+                                    <div className="flex flex-col h-[450px]">
+                                        {/* Playbook & Diff Toolbar (Phase 10) */}
+                                        <div className="flex items-center justify-between mb-3 px-1">
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    onClick={() => {
+                                                        try {
+                                                            const p = JSON.parse(editablePayload);
+                                                            setEditablePayload(JSON.stringify({ ...p, zipCode: "Gr-44222" }, null, 2));
+                                                            setShowDiff(true); // Auto-show diff to see the playbook's effect
+                                                        } catch { /* ignore parse errs */ }
+                                                    }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-500 rounded-md border border-amber-200 dark:border-amber-800 hover:bg-amber-100 transition-colors text-xs font-medium shadow-sm"
+                                                    title="Auto-repair common payload omission."
+                                                >
+                                                    <span className="material-symbols-outlined text-[14px]">auto_fix</span>
+                                                    Apply Playbook: Fix Missing ZIP
+                                                </button>
+                                            </div>
+                                            <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer font-medium hover:text-slate-800 transition-colors">
+                                                <input
+                                                    type="checkbox"
+                                                    className="w-4 h-4 rounded border-slate-300 dark:border-navy-600 text-primary-500 focus:ring-primary-500 cursor-pointer"
+                                                    checked={showDiff}
+                                                    onChange={(e) => setShowDiff(e.target.checked)}
+                                                />
+                                                View Diff (Delta)
+                                            </label>
+                                        </div>
+                                        <div className="flex-1 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shadow-inner">
+                                            <PayloadViewer
+                                                payload={editablePayload}
+                                                originalPayload={showDiff ? selectedStep?.payload : undefined}
+                                                height="100%"
+                                                readOnly={false}
+                                                onChange={(val) => setEditablePayload(val || '')}
+                                            />
+                                        </div>
                                     </div>
                                 ) : (
                                     <div className="p-4 bg-slate-50 dark:bg-navy-900/50 rounded-lg border text-sm text-slate-700 dark:text-slate-300">

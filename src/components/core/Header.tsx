@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export default function Header() {
-    const { theme, toggleTheme } = useUIStore();
+    const { theme, toggleTheme, compactMode, toggleCompactMode } = useUIStore();
     const notifications = useUIStore(state => state.notifications);
     const [isMounted, setIsMounted] = useState(false);
 
@@ -81,6 +81,17 @@ export default function Header() {
                     <kbd className="ml-auto text-[10px] font-mono bg-white dark:bg-navy-700 px-1.5 py-0.5 rounded border border-slate-200 dark:border-navy-600 text-slate-400 flex items-center gap-0.5">
                         <span className="text-[12px]">⌘</span>K
                     </kbd>
+                </button>
+
+                {/* Compact Mode Toggle */}
+                <button
+                    onClick={toggleCompactMode}
+                    className={`p-2 rounded-lg transition-all duration-200 ${compactMode ? 'bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400' : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-800 hover:text-slate-600 dark:hover:text-white'}`}
+                    title={compactMode ? 'Disable Compact Mode' : 'Enable Compact Mode'}
+                >
+                    <span className="material-symbols-outlined text-[20px]">
+                        compress
+                    </span>
                 </button>
 
                 {/* Theme Toggle */}

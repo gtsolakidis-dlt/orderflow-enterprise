@@ -21,6 +21,10 @@ interface UIState {
     theme: 'light' | 'dark';
     toggleTheme: () => void;
 
+    // Layout Mode (Phase 10)
+    compactMode: boolean;
+    toggleCompactMode: () => void;
+
     // Sidebar
     sidebarCollapsed: boolean;
     toggleSidebar: () => void;
@@ -59,6 +63,10 @@ export const useUIStore = create<UIState>()(
                     }
                     return { theme: next };
                 }),
+
+            // Layout Mode
+            compactMode: false,
+            toggleCompactMode: () => set((state) => ({ compactMode: !state.compactMode })),
 
             // Sidebar
             sidebarCollapsed: false,
